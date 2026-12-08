@@ -1,8 +1,12 @@
-# **IPONOMIKS: Student Budget and Expense Tracker System**
+# Title
+
+**IPONOMIKS: Student Budget and Expense Tracker System**
+
+---
 
 # Description
 
-IPONOMIKS is a desktop application that helps students plan a monthly budget and record their expenses. From the main dashboard the user sees an overview of all saved trackers, then creates a tracker (a name, a month, and a budget), adds expenses under categories, and the system shows how much has been spent, how much is left, and whether the student is still on track. Trackers can be saved, reopened, edited, and deleted.
+IPONOMIKS is a desktop application that helps students plan a monthly budget and record their expenses. The user creates a tracker (a name, a month, and a budget), adds expenses under categories, and the system shows how much has been spent, how much is left, and whether the student is still on track. Trackers can be saved, reopened, edited, and deleted.
 
 **Problem addressed:** Students usually live on a fixed allowance and lose track of small daily spending such as food, fare, and mobile load. Many run out of money before the month ends because they have no simple way to see where it went. IPONOMIKS gives them a simple, offline tool that shows their spending clearly and warns them before they go over budget.
 
@@ -10,9 +14,9 @@ IPONOMIKS is a desktop application that helps students plan a monthly budget and
 
 # Objectives
 
-- To let student set a monthly budget and record expenses by category.
-- To show the remaining budget and a clear status (safe, warning, or over budget) with a color-coded progress bar, and
-- To summarize spending by category so students can see where their money goes.
+- Let student set a monthly budget and record expenses by category.
+- Show the remaining budget and a clear status (safe, warning, or over budget) with a color-coded progress bar.
+- Summarize spending by category so students can see where their money goes.
 
 ---
 
@@ -20,9 +24,7 @@ IPONOMIKS is a desktop application that helps students plan a monthly budget and
 
 | Feature | Description |
 |---|---|
-| Main dashboard | Entry screen (replaces the old main menu) with a glowing title, a **MENU** panel (**Create Tracker**, **Load Tracker**, **Exit**), an **OVERVIEW** panel, and a **RECENT TRACKERS** panel, all on glass panels in the Minecraft theme. |
-| Overview panel | Shows the number of trackers, total budget, total spent, total remaining, percent used, total entries, how many trackers are over budget, an overall color-coded progress bar with a status message, and the top spending categories across all trackers. |
-| Recent trackers | Lists the 5 newest saved trackers with month, spent / budget, and a status-colored bar. Click one to open it directly. The list refreshes whenever you return to the main dashboard. |
+| Main menu | Entry screen with **Start Tracking**, **Load Trackers**, and **Exit**, with an animated glowing title. |
 | Create tracker | Enter a tracker name, month, and budget. Missing or invalid values are rejected with a message. |
 | Add expense | Choose a category, type an optional description, and enter an amount. The list, totals, and status update immediately. |
 | Delete expenses | Remove the selected expense(s) (multi-select supported), or **Clear All** after a confirmation. |
@@ -35,7 +37,7 @@ IPONOMIKS is a desktop application that helps students plan a monthly budget and
 | Open tracker | Reopens a saved tracker with all of its expenses (button, double-click, or Enter). |
 | Edit tracker | Changes a saved tracker's name, month, or budget. Warns if the new budget is lower than what was already spent. |
 | Delete tracker | Deletes a saved tracker and its expenses after a confirmation. |
-| Keyboard shortcuts | Ctrl+N = create tracker and Ctrl+L = load tracker on the main dashboard, Enter = add expense, Delete = remove selected, Ctrl+S = save, Up/Down/Enter/Delete/Esc on the load screen. |
+| Keyboard shortcuts | Enter = add expense, Delete = remove selected, Ctrl+S = save, Up/Down/Enter/Delete/Esc on the load screen. |
 | Input validation | Amounts must be positive numbers (max 10,000,000), categories must come from the list, and descriptions are limited to 40 characters. |
 | Expense categories | Food, Transportation, School Supplies, Tuition & Fees, Boarding / Rent, Load & Internet, Utilities, Health, Entertainment, Shopping, Savings, Others. |
 
@@ -74,7 +76,7 @@ iponomiks/
 │   ├── summary.py          # Builds the spending summary
 │   └── validation.py       # Input validation and ValidationError
 └── ui/
-    ├── maindashboard.py    # Main dashboard (renamed from mainmenu.py), glass buttons, glowing title, background
+    ├── mainmenu.py         # Main menu, glass buttons, glowing title, background
     ├── start.py            # Create Tracker window
     ├── dashboard.py        # Dashboard: expense form, list, summary, progress bar
     ├── load.py             # Saved trackers list, edit dialog, delete
@@ -96,24 +98,24 @@ iponomiks/
 **Requirements:** Windows (the font handling is Windows-oriented), Python 3.10 or newer, and Git.
 
 1. Clone the repository:
-   ```bash
+```bash
    git clone https://github.com/usercalledred/iponomiks.git
    cd iponomiks
-   ```
+```
 2. (Optional) Create a virtual environment:
-   ```bash
+```bash
    python -m venv venv
    venv\Scripts\activate
-   ```
+```
 3. Install the dependency:
-   ```bash
+```bash
    pip install pillow
-   ```
+```
 4. (Optional) For the custom look, place `MINECRAFT.TTF` in a folder named `fonts/` in the project root. If it isn't found, the app prints a warning and falls back to Arial.
 5. Run the application from the project root:
-   ```bash
+```bash
    python main.py
-   ```
+```
 
 The database file and tables are created automatically on the first run.
 
@@ -124,14 +126,14 @@ The database file and tables are created automatically on the first run.
 # How to Use the System
 
 1. Launch the app with `python main.py`. It opens in fullscreen mode.
-2. The **main dashboard** opens. Check the **OVERVIEW** (totals, overall progress bar, top categories) and **RECENT TRACKERS**, then click **CREATE TRACKER** (or press Ctrl+N).
+2. Click **START TRACKING**.
 3. Enter the **tracker name**, **month**, and **budget**, then click **PROCEED** (or press Enter).
 4. On the dashboard, choose a **category**, type a **description** (optional), type the **amount**, and click **ADD EXPENSE** (or press Enter).
 5. Watch the progress bar, the expense list, and the summary update. The status turns orange at 75% of the budget and red when over budget.
 6. To remove expenses, select one or more rows and click **DELETE SELECTED** (or press Delete). **CLEAR ALL** removes everything after a confirmation.
 7. Click **SAVE** (or press Ctrl+S) to store the tracker. The label changes from `[UNSAVED]` to `[SAVED]`.
 8. Click **BACK** to return. If there are unsaved changes, the app asks whether to save first. **EXIT** closes the whole application.
-9. From the main dashboard, click **LOAD TRACKER** (or press Ctrl+L) to see all saved trackers, or click a tracker under **RECENT TRACKERS** to open it right away.
+9. From the main menu, click **LOAD TRACKERS** to see the saved trackers.
 10. Select a tracker, then:
     - **OPEN TRACKER** (or double-click, or Enter) to open it on the dashboard,
     - **EDIT TRACKER** to change its name, month, or budget,
@@ -146,11 +148,8 @@ The database file and tables are created automatically on the first run.
 | Class | File | Role |
 |---|---|---|
 | `App` | `main.py` | Creates the root window and connects the screens |
-| `MainDashboard` | `ui/maindashboard.py` | Main dashboard screen (menu, overview, recent trackers) |
-| `Palette` | `ui/maindashboard.py` | Color constants for the main dashboard (same values as `Theme`) |
-| `GlowTextRenderer` | `ui/maindashboard.py` | Draws the glowing outlined title text |
-| `GlassButton` | `ui/maindashboard.py` | Glass-style hover button (text now shrinks to fit the button) |
-| `ImageBackground` | `ui/maindashboard.py` | Loads and scales a background image |
+| `MainMenu` | `ui/mainmenu.py` | Main menu screen |
+| `ImageBackground` | `ui/mainmenu.py` | Loads and scales a background image |
 | `TrackerWindow` | `ui/start.py` | Create Tracker window |
 | `TrackerDashboard` | `ui/dashboard.py` | Dashboard window (form, list, summary, bar) |
 | `Theme` | `ui/dashboard.py` | Holds the color constants and status colors |
@@ -197,7 +196,7 @@ SQLite database file: `database/iponomiks.db`.
 | id | INTEGER | Primary key, auto-increment |
 | name | TEXT | Not null |
 | month | TEXT | Not null |
-| budget | REAL | Not null |
+| budget | REAL | Not null, `CHECK(budget > 0)` |
 | created_at | TIMESTAMP | Defaults to the current time |
 
 **Table `expenses`**
@@ -208,9 +207,9 @@ SQLite database file: `database/iponomiks.db`.
 | tracker_id | INTEGER | Foreign key to `trackers(id)`, `ON DELETE CASCADE` |
 | category | TEXT | Not null |
 | description | TEXT | Optional |
-| amount | REAL | Not null |
+| amount | REAL | Not null, `CHECK(amount > 0)` |
 
-**Relationship:** one tracker has many expenses (one-to-many). An index `idx_expenses_tracker` on `expenses(tracker_id)` speeds up loading a tracker's expenses. Foreign keys are enabled with `PRAGMA foreign_keys = ON`, so deleting a tracker also deletes its expenses.
+**Relationship:** one tracker has many expenses (one-to-many). An index `idx_expenses_tracker` on `expenses(tracker_id)` speeds up loading a tracker's expenses. Foreign keys are enabled with `PRAGMA foreign_keys = ON`, so deleting a tracker also deletes its expenses. The `CHECK` constraints make SQLite itself reject a budget or amount of zero or less, even if the validation in `logic/` is ever bypassed. Databases created before the constraints existed are rebuilt automatically on startup, keeping all rows.
 
 ## Database operations and where the app uses them
 
@@ -235,7 +234,7 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 
 | Screenshot | Description |
 |---|---|
-| ![Main Dashboard](screenshots/main_dashboard.png) | **Main Dashboard:** glowing title, Create Tracker / Load Tracker / Exit buttons, overview totals and progress bar, top categories, and recent trackers.
+| ![Main Menu](screenshots/main_menu.png) | **Main Menu:** Start Tracking, Load Trackers, and Exit buttons with the glowing title. |
 | ![Create Tracker](screenshots/create_tracker.png) | **Create Tracker:** form for the tracker name, month, and budget. |
 | ![Dashboard](screenshots/dashboard.png) | **Dashboard:** expense form, expense list, summary panel, and progress bar. |
 | ![Over Budget](screenshots/over_budget.png) | **Over budget state:** red progress bar and the over-budget message. |
@@ -272,6 +271,7 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 | 21 | Open with nothing selected | Click OPEN/EDIT/DELETE with no selection | "Please select a tracker from the list first." | Must select in tracker first |
 | 22 | Missing database | Delete `iponomiks.db`, then start the app | The database and tables are recreated automatically | Created automatically |
 | 23 | Window resize | Resize or change the window | Backgrounds and widgets rescale without errors | No errors when rescaling |
+| 24 | Amount that rounds to zero | `0.001` as an expense amount or budget | "Amount must be greater than zero." (or "Budget ...") | Rejected |
 
 ---
 
@@ -286,6 +286,8 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 - The currency is fixed to PHP.
 - It is a single-user, offline app with no login, backup, or export (CSV/PDF).
 - No automated unit tests yet; testing was done manually.
+- A database that already contains a budget or amount of zero or less cannot get the new `CHECK` constraints. The app prints a warning and keeps running without them until those rows are fixed or deleted.
+- `.gitignore` excludes `*.db` and `*.json`, so `database/iponomiks.db` and `database/records.json` are not version-controlled; the database is recreated on first run.
 - `database/__init__.py` uses a wildcard import (`from .database import *`).
 
 **Possible future work:** CSV/PDF export, per-category budgets, recurring expenses, a date picker for the month, a search box on the load screen, removing the JSON records file or keeping it in sync, and unit tests for the `logic/` modules.
@@ -296,3 +298,4 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 
 - **Name:** *Red Liegh B. Gonzales*
 - **Section:** *CS26L(3581)*
+ 
