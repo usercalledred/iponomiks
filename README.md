@@ -277,7 +277,6 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 
 # Known Issues / Limitations
 
-- **Records file can go out of sync.** `database/records.json` is updated when a tracker is saved from the dashboard, but **deleting** a tracker or **editing** its details from the Load screen only changes SQLite. A deleted tracker can therefore stay in `records.json`, and an edited name, month, or budget is not reflected there until the tracker is saved again from the dashboard. SQLite is the source of truth.
 - Money values are stored as floating-point numbers (rounded to 2 decimals). Using `Decimal` or integer centavos would avoid rounding errors.
 - The month is free text, not a validated date, so sorting and filtering by month are not reliable.
 - There is no search or filter for saved trackers.
