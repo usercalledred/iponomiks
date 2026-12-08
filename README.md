@@ -290,7 +290,7 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 - `.gitignore` excludes `*.db` and `*.json`, so `database/iponomiks.db` and `database/records.json` are not version-controlled; the database is recreated on first run.
 - `database/__init__.py` uses a wildcard import (`from .database import *`).
 
-**Possible future work:** CSV/PDF export, per-category budgets, recurring expenses, a date picker for the month, a search box on the load screen, removing the JSON records file or keeping it in sync, and unit tests for the `logic/` modules.
+**Possible future work:** CSV/PDF export, per-category budgets, recurring expenses, a date picker for the month, a search box on the load screen, and unit tests for the `logic/` modules.
 
 ---
 
