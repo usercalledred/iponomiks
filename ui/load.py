@@ -4,8 +4,8 @@ from tkinter import messagebox
 
 from PIL import Image, ImageDraw, ImageFilter, ImageTk
 
-import database
-from database import records
+from services import tracker_service as service
+from services.tracker_service import DatabaseError
 from logic.budget import Budget, BudgetStatus, format_money
 from logic.validation import ValidationError, parse_money
 from ui.maindashboard import GlassButton, GlowTextRenderer, ImageBackground
@@ -329,15 +329,13 @@ class EditTrackerDialog(tk.Toplevel):
         ):
             return
 
-        database.update_tracker_details(self.tracker_id, name, month, budget)
         try:
-            records.save_record(self.tracker_id, name, month, budget,
-                                database.get_tracker_expenses(self.tracker_id))
-        except Exception as error:
-            messagebox.showwarning(
-                "Records not updated",
-                f"Saved to the database, but the records file failed:\n{error}",
-                parent=self)
+            service.update_details(self.tracker_id, name, month, budget)
+        except DatabaseError as error:
+            messagebox.showerror("Save failed",
+                                 f"The tracker could not be updated:\n{error}",
+                                 parent=self)
+            return
         self.destroy()
         self.on_saved(self.tracker_id)
 
@@ -442,7 +440,14 @@ class LoadTrackerWindow(tk.Toplevel):
             button.render(frame, width, height)
 
     def _reload(self, select_id=None):
-        self.tracker_list.set_trackers(database.get_tracker_overview(), select_id)
+        try:
+            rows = service.list_trackers()
+        except DatabaseError as error:
+            messagebox.showerror("Database error",
+                                 f"The saved trackers could not be loaded:\n{error}",
+                                 parent=self)
+            rows = []
+        self.tracker_list.set_trackers(rows, select_id)
 
     def _require_selection(self):
         tracker = self.tracker_list.selected
@@ -475,14 +480,13 @@ class LoadTrackerWindow(tk.Toplevel):
             icon="warning", default="no", parent=self,
         )
         if confirmed:
-            database.delete_tracker(tracker_id)
             try:
-                records.delete_record(tracker_id)
-            except Exception as error:
-                messagebox.showwarning(
-                    "Records not updated",
-                    f"Deleted from the database, but the records file failed:\n{error}",
-                    parent=self)
+                service.delete_tracker(tracker_id)
+            except DatabaseError as error:
+                messagebox.showerror("Delete failed",
+                                     f"The tracker could not be deleted:\n{error}",
+                                     parent=self)
+                return
             self._reload()
 
     def _handle_close(self):
