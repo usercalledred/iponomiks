@@ -9,7 +9,7 @@ from services.tracker_service import DatabaseError
 from logic.budget import Budget, BudgetStatus, format_money
 from logic.expenses import CATEGORIES, ExpenseLog
 from logic.summary import build_summary
-from logic.validation import ValidationError
+from logic.validation import ValidationError, default_expense_date
 from ui.maindashboard import GlassButton, GlowTextRenderer, ImageBackground
 from ui.widgets import FontLoader
 
@@ -67,7 +67,9 @@ class TrackerDashboard(tk.Toplevel):
         self.tracker_name = name
         self.month = month
         self.budget = Budget(budget)
-        self.log = ExpenseLog(expenses)
+        self.period = self._month_period(month)
+        self.log = ExpenseLog(expenses, self.period)
+        self._editing_index = None
         self.tracker_id = tracker_id
         self.saved = tracker_id is not None
 
@@ -108,10 +110,18 @@ class TrackerDashboard(tk.Toplevel):
 
         self.bind("<Configure>", self._on_resize)
         self.bind("<Control-s>", lambda event: self.save())
+        self.bind("<Escape>", lambda event: self._cancel_edit())
         self.protocol("WM_DELETE_WINDOW", self._handle_back)
 
         self._refresh()
         self.description_entry.focus_set()
+
+    @staticmethod
+    def _month_period(month):
+        try:
+            return service.month_start(month)
+        except ValidationError:
+            return None
 
     def _setup_styles(self):
         T = Theme
@@ -194,39 +204,65 @@ class TrackerDashboard(tk.Toplevel):
     def _build_form(self):
         body = self._make_panel(self.FORM)
         body.columnconfigure(0, weight=1)
-        self._heading(body, "ADD EXPENSE", row=0, column=0, pady=(14, 8))
+        self.form_heading = self._label(body, "ADD EXPENSE", "heading", Theme.GOLD)
+        self.form_heading.grid(row=0, column=0, sticky="w", padx=16, pady=(14, 8))
 
         self.category_var = tk.StringVar(value=CATEGORIES[0])
         self.category_box = ttk.Combobox(body, textvariable=self.category_var,
                                          values=CATEGORIES, state="readonly",
                                          style="MC.TCombobox", font=self.fonts["body"])
         self.description_entry = self._make_entry(body)
-        self.amount_entry = self._make_entry(body)
-        self._entry_widgets = [self.description_entry, self.amount_entry]
+
+        amount_date = tk.Frame(body, bg=Theme.PANEL_BG)
+        amount_date.columnconfigure((0, 1), weight=1, uniform="amount_date")
+        self.amount_entry = self._make_entry(amount_date)
+        self.date_entry = self._make_entry(amount_date)
+        self._reset_date()
+        self._entry_widgets = [self.description_entry, self.amount_entry, self.date_entry]
+
+        for column, (text, widget) in enumerate([("AMOUNT", self.amount_entry),
+                                                 ("DATE", self.date_entry)]):
+            padx = (0, 6) if column == 0 else (6, 0)
+            self._label(amount_date, text).grid(row=0, column=column, sticky="w",
+                                                padx=padx, pady=(12, 2))
+            widget.grid(row=1, column=column, sticky="ew", padx=padx)
 
         for row, (text, widget) in enumerate([("CATEGORY", self.category_box),
-                                              ("DESCRIPTION", self.description_entry),
-                                              ("AMOUNT", self.amount_entry)]):
+                                              ("DESCRIPTION", self.description_entry)]):
             self._label(body, text).grid(row=row * 2 + 1, column=0, sticky="w",
                                          padx=16, pady=(12, 2))
             widget.grid(row=row * 2 + 2, column=0, padx=16, sticky="ew")
+        amount_date.grid(row=5, column=0, padx=16, sticky="ew")
 
         self.description_entry.bind("<Return>", lambda e: self.amount_entry.focus_set())
-        self.amount_entry.bind("<Return>", lambda e: self._add_expense())
+        self.amount_entry.bind("<Return>", lambda e: self.date_entry.focus_set())
+        self.date_entry.bind("<Return>", lambda e: self._submit_expense())
 
         font, T = self.fonts["body"], Theme
-        buttons = [
-            (7, "ADD EXPENSE", self._add_expense, (T.ADD, T.ADD_HOVER), (20, 6), 8),
-            (9, "DELETE SELECTED", self._delete_selected, (T.DANGER, T.DANGER_HOVER), (6, 6), 4),
-            (10, "CLEAR ALL", self._clear_all, (T.BTN, T.BTN_HOVER), (0, 10), 4),
-        ]
-        for row, text, command, colors, pady, ipady in buttons:
-            MinecraftButton(body, text, command, font, *colors).grid(
-                row=row, column=0, padx=16, pady=pady, sticky="ew", ipady=ipady)
+        self.submit_button = MinecraftButton(body, "ADD EXPENSE", self._submit_expense,
+                                             font, T.ADD, T.ADD_HOVER)
+        self.submit_button.grid(row=6, column=0, padx=16, pady=(14, 6), sticky="ew", ipady=8)
+        self.cancel_button = MinecraftButton(body, "CANCEL EDIT", self._cancel_edit,
+                                             font, T.BTN, T.BTN_HOVER)
+        self.cancel_button.grid(row=7, column=0, padx=16, pady=(0, 6), sticky="ew", ipady=4)
+        self.cancel_button.grid_remove()
         body.rowconfigure(8, weight=1)
 
-        self.hint_label = self._label(body, "ENTER = ADD    DEL = REMOVE    CTRL+S = SAVE",
-                                      justify="center")
+        pair = tk.Frame(body, bg=Theme.PANEL_BG)
+        pair.columnconfigure((0, 1), weight=1, uniform="pair")
+        pair.grid(row=9, column=0, padx=16, pady=(6, 6), sticky="ew")
+        MinecraftButton(pair, "EDIT SELECTED", self._edit_selected, font,
+                        T.BTN, T.BTN_HOVER).grid(row=0, column=0, sticky="ew",
+                                                 padx=(0, 3), ipady=4)
+        MinecraftButton(pair, "DELETE SELECTED", self._delete_selected, font,
+                        T.DANGER, T.DANGER_HOVER).grid(row=0, column=1, sticky="ew",
+                                                       padx=(3, 0), ipady=4)
+        MinecraftButton(body, "CLEAR ALL", self._clear_all, font, T.BTN, T.BTN_HOVER).grid(
+            row=10, column=0, padx=16, pady=(0, 10), sticky="ew", ipady=4)
+
+        self.hint_label = self._label(
+            body, "DOUBLE-CLICK = EDIT    DEL = REMOVE    CTRL+S = SAVE",
+            justify="center")
         self.hint_label.grid(row=11, column=0, padx=10, pady=(0, 12))
 
     def _build_list(self):
@@ -242,9 +278,10 @@ class TrackerDashboard(tk.Toplevel):
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
 
-        self.tree = ttk.Treeview(frame, columns=("no", "category", "description", "amount"),
+        self.tree = ttk.Treeview(frame, columns=("no", "date", "category", "description", "amount"),
                                  show="headings", style="MC.Treeview", selectmode="extended")
-        for column, text, anchor in (("no", "#", "center"), ("category", "CATEGORY", "w"),
+        for column, text, anchor in (("no", "#", "center"), ("date", "DATE", "w"),
+                                     ("category", "CATEGORY", "w"),
                                      ("description", "DESCRIPTION", "w"),
                                      ("amount", "AMOUNT", "e")):
             self.tree.heading(column, text=text, anchor=anchor)
@@ -260,6 +297,8 @@ class TrackerDashboard(tk.Toplevel):
         self.tree.tag_configure("odd", background=Theme.ROW_ALT)
         self.tree.bind("<Configure>", self._fit_columns)
         self.tree.bind("<Delete>", lambda event: self._delete_selected())
+        self.tree.bind("<Return>", lambda event: self._edit_selected())
+        self.tree.bind("<Double-1>", self._on_tree_double_click)
 
     def _build_summary(self):
         body = self._make_panel(self.SUMMARY)
@@ -330,8 +369,8 @@ class TrackerDashboard(tk.Toplevel):
         self.after_idle(self._draw_canvases)
 
     def _fit_columns(self, event):
-        for column, share in {"no": 0.08, "category": 0.31,
-                              "description": 0.34, "amount": 0.27}.items():
+        for column, share in {"no": 0.07, "date": 0.15, "category": 0.25,
+                              "description": 0.29, "amount": 0.24}.items():
             self.tree.column(column, width=int(max(event.width, 100) * share))
 
     def _draw_canvases(self):
@@ -420,8 +459,8 @@ class TrackerDashboard(tk.Toplevel):
         self.tree.delete(*self.tree.get_children())
         for index, item in enumerate(self.log.items):
             self.tree.insert("", "end", iid=str(index), tags=("odd" if index % 2 else "even",),
-                             values=(index + 1, item.category, item.description or "-",
-                                     f"{item.amount:,.2f}"))
+                             values=(index + 1, f"{item.expense_date:%b %d}", item.category,
+                                     item.description or "-", f"{item.amount:,.2f}"))
         plural = "" if summary.count == 1 else "S"
         self.count_label.configure(text=f"{summary.count} ITEM{plural}")
 
@@ -449,24 +488,41 @@ class TrackerDashboard(tk.Toplevel):
         self.saved_label.configure(text=text, fg=color)
 
     def _focus_field(self, field):
-        widgets = {"category": self.category_box, "description": self.description_entry}
+        widgets = {"category": self.category_box, "description": self.description_entry,
+                   "date": self.date_entry}
         widgets.get(field, self.amount_entry).focus_set()
 
-    def _add_expense(self):
+    def _reset_date(self):
+        self.date_entry.delete(0, "end")
+        self.date_entry.insert(0, default_expense_date(self.period).isoformat())
+
+    def _submit_expense(self):
+        """Add a new expense, or save the edit of the selected one."""
+        editing = self._editing_index is not None
+        fields = (self.category_var.get(), self.description_entry.get(),
+                  self.amount_entry.get(), self.date_entry.get())
         try:
-            self.log.add(self.category_var.get(), self.description_entry.get(),
-                         self.amount_entry.get())
+            if editing:
+                self.log.update(self._editing_index, *fields)
+            else:
+                self.log.add(*fields)
         except ValidationError as error:
             messagebox.showerror("Invalid expense", str(error), parent=self)
             self._focus_field(error.field)
             return
 
+        index = self._editing_index if editing else len(self.log) - 1
         self.saved = False
+        if editing:
+            self._end_edit()
+            self._reset_date()
         self.description_entry.delete(0, "end")
         self.amount_entry.delete(0, "end")
         self.description_entry.focus_set()
         self._refresh()
-        self.tree.see(str(len(self.log) - 1))
+        self.tree.see(str(index))
+        if editing:
+            self.tree.selection_set(str(index))
 
         now_over = self.summary.status == BudgetStatus.OVER
         if now_over and not self._was_over:
@@ -475,7 +531,50 @@ class TrackerDashboard(tk.Toplevel):
                                    parent=self)
         self._was_over = now_over
 
+    def _on_tree_double_click(self, event):
+        if self.tree.identify_region(event.x, event.y) == "cell":
+            self._edit_selected()
+
+    def _edit_selected(self):
+        selected = self.tree.selection()
+        if len(selected) != 1:
+            messagebox.showinfo("Select one expense",
+                                "Click the one expense you want to edit.", parent=self)
+            return
+
+        index = int(selected[0])
+        item = self.log.items[index]
+        self._editing_index = index
+        self.category_var.set(item.category)
+        for entry, text in ((self.description_entry, item.description),
+                            (self.amount_entry, f"{item.amount:.2f}"),
+                            (self.date_entry, item.expense_date.isoformat())):
+            entry.delete(0, "end")
+            entry.insert(0, text)
+
+        self.form_heading.configure(text=f"EDIT EXPENSE #{index + 1}")
+        self.submit_button.configure(text="UPDATE EXPENSE")
+        self.cancel_button.grid()
+        self.amount_entry.focus_set()
+
+    def _end_edit(self):
+        """Leave edit mode and return the form to 'add' mode."""
+        self._editing_index = None
+        self.form_heading.configure(text="ADD EXPENSE")
+        self.submit_button.configure(text="ADD EXPENSE")
+        self.cancel_button.grid_remove()
+
+    def _cancel_edit(self):
+        if self._editing_index is None:
+            return
+        self._end_edit()
+        self.description_entry.delete(0, "end")
+        self.amount_entry.delete(0, "end")
+        self._reset_date()
+        self.description_entry.focus_set()
+
     def _remove(self, indexes=None):
+        self._cancel_edit()  # row numbers shift, so drop any edit in progress
         if indexes is None:
             self.log.clear()
         else:
@@ -538,3 +637,4 @@ class TrackerDashboard(tk.Toplevel):
         if self._confirm_leave():
             self._cancel_jobs()
             self.on_exit()
+    

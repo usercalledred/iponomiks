@@ -316,8 +316,9 @@ class EditTrackerDialog(tk.Toplevel):
 
         try:
             budget = parse_money(self.entries["budget"].get(), "budget")
+            month = f"{service.month_start(month):%B %Y}"
         except ValidationError as error:
-            messagebox.showerror("Invalid budget", str(error), parent=self)
+            messagebox.showerror(f"Invalid {error.field}", str(error), parent=self)
             return
 
         over = Budget(budget).overspent_by(self.spent)

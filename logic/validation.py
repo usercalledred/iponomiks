@@ -1,4 +1,5 @@
 import math
+from datetime import date
 
 MAX_DESCRIPTION_LENGTH = 40
 MAX_AMOUNT = 10_000_000
@@ -53,3 +54,41 @@ def validate_description(text):
             "description",
         )
     return text
+
+
+def default_expense_date(period=None):
+    """Today if it falls in the tracker's month, otherwise the 1st of that month."""
+    today = date.today()
+    if period is None or (today.year, today.month) == (period.year, period.month):
+        return today
+    return period
+
+
+def parse_expense_date(text, period=None):
+    """Accept 'YYYY-MM-DD' or just a day number (meaning that day of the month).
+
+    `period` is the first day of the tracker's month; when given, the date
+    must fall inside that month. An empty text gives the default date.
+    """
+    cleaned = str(text).strip()
+    if not cleaned:
+        return default_expense_date(period)
+
+    if cleaned.isdecimal():
+        if period is None:
+            raise ValidationError("Enter the full date as YYYY-MM-DD.", "date")
+        try:
+            return period.replace(day=int(cleaned))
+        except ValueError:
+            raise ValidationError(
+                f"Day {cleaned} does not exist in {period:%B %Y}.", "date") from None
+
+    try:
+        value = date.fromisoformat(cleaned)
+    except ValueError:
+        raise ValidationError(
+            "Date must look like YYYY-MM-DD, or just a day number.", "date") from None
+
+    if period is not None and (value.year, value.month) != (period.year, period.month):
+        raise ValidationError(f"Date must be in {period:%B %Y}.", "date")
+    return value

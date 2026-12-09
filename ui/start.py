@@ -5,6 +5,7 @@ from tkinter import messagebox
 from PIL import ImageTk
 
 from logic.validation import ValidationError, parse_money
+from services import tracker_service as service
 from ui.widgets import FontLoader, GlassPanel
 from ui.maindashboard import GlassButton, GlowTextRenderer, ImageBackground
 
@@ -154,6 +155,12 @@ class TrackerWindow(tk.Toplevel):
             budget = parse_money(budget_text, "budget")
         except ValidationError as error:
             messagebox.showerror("Invalid budget", str(error), parent=self)
+            return
+
+        try:
+            month = f"{service.month_start(month):%B %Y}"
+        except ValidationError as error:
+            messagebox.showerror("Invalid month", str(error), parent=self)
             return
 
         self.on_proceed(name, month, budget)

@@ -1,13 +1,15 @@
 from dataclasses import dataclass, field
+from datetime import date
 
 import database
 from database import DatabaseError  
 from logic.budget import Budget, BudgetStatus
+from logic.validation import ValidationError
 
 __all__ = [
     "DatabaseError", "DashboardOverview", "init", "list_trackers",
     "get_overview", "load_tracker", "save_tracker", "update_details",
-    "delete_tracker",
+    "delete_tracker", "month_start",
 ]
 
 
@@ -67,12 +69,35 @@ def load_tracker(tracker_id):
     return tracker, database.get_tracker_expenses(tracker_id)
 
 
+def month_start(month):
+    """First day of the month typed by the user, e.g. 'Dec 2026' -> 2026-12-01."""
+    try:
+        return date.fromisoformat(database.month_to_start(month))
+    except DatabaseError as error:
+        raise ValidationError(str(error), "month") from None
+
+
+def _new_row(item):
+    return (item.category, item.description, item.amount,
+            item.expense_date.isoformat())
+
+
 def save_tracker(tracker_id, name, month, budget, log):
-    """Insert (tracker_id is None) or update, in one transaction. Returns the id."""
-    expenses = log.as_tuples()
+    """Save a tracker. Only expenses that changed are written, in one
+    transaction. Returns the tracker id."""
+    inserts, updates, deletes = log.changes()
+    new_rows = [_new_row(item) for item in inserts]
+
     if tracker_id is None:
-        return database.save_tracker(name, month, budget, expenses)
-    database.update_tracker(tracker_id, name, month, budget, expenses)
+        tracker_id, new_ids = database.save_tracker(name, month, budget, new_rows)
+    elif inserts or updates or deletes:
+        new_ids = database.apply_expense_changes(
+            tracker_id, new_rows,
+            [(item.expense_id, *_new_row(item)) for item in updates], deletes)
+    else:
+        return tracker_id
+
+    log.commit(new_ids)
     return tracker_id
 
 
