@@ -14,9 +14,9 @@ IPONOMIKS is a desktop application that helps students plan a monthly budget and
 
 # Objectives
 
-- Let student set a monthly budget and record expenses by category.
-- Show the remaining budget and a clear status (safe, warning, or over budget) with a color-coded progress bar.
-- Summarize spending by category so students can see where their money goes.
+- To let student set a monthly budget and record expenses by category.
+- To show the remaining budget and a clear status (safe, warning, or over budget) with a color-coded progress bar. and;
+- To summarize spending by category so students can see where their money goes.
 
 ---
 
@@ -98,24 +98,24 @@ iponomiks/
 **Requirements:** Windows (the font handling is Windows-oriented), Python 3.10 or newer, and Git.
 
 1. Clone the repository:
-   ```bash
+```bash
    git clone https://github.com/usercalledred/iponomiks.git
    cd iponomiks
-   ```
+```
 2. (Optional) Create a virtual environment:
-   ```bash
+```bash
    python -m venv venv
    venv\Scripts\activate
-   ```
+```
 3. Install the dependency:
-   ```bash
+```bash
    pip install pillow
-   ```
+```
 4. (Optional) For the custom look, place `MINECRAFT.TTF` in a folder named `fonts/` in the project root. If it isn't found, the app prints a warning and falls back to Arial.
 5. Run the application from the project root:
-   ```bash
+```bash
    python main.py
-   ```
+```
 
 The database file and tables are created automatically on the first run.
 
@@ -196,7 +196,7 @@ SQLite database file: `database/iponomiks.db`.
 | id | INTEGER | Primary key, auto-increment |
 | name | TEXT | Not null |
 | month | TEXT | Not null |
-| budget | REAL | Not null |
+| budget | REAL | Not null, `CHECK(budget > 0)` |
 | created_at | TIMESTAMP | Defaults to the current time |
 
 **Table `expenses`**
@@ -207,9 +207,9 @@ SQLite database file: `database/iponomiks.db`.
 | tracker_id | INTEGER | Foreign key to `trackers(id)`, `ON DELETE CASCADE` |
 | category | TEXT | Not null |
 | description | TEXT | Optional |
-| amount | REAL | Not null |
+| amount | REAL | Not null, `CHECK(amount > 0)` |
 
-**Relationship:** one tracker has many expenses (one-to-many). An index `idx_expenses_tracker` on `expenses(tracker_id)` speeds up loading a tracker's expenses. Foreign keys are enabled with `PRAGMA foreign_keys = ON`, so deleting a tracker also deletes its expenses.
+**Relationship:** one tracker has many expenses (one-to-many). An index `idx_expenses_tracker` on `expenses(tracker_id)` speeds up loading a tracker's expenses. Foreign keys are enabled with `PRAGMA foreign_keys = ON`, so deleting a tracker also deletes its expenses. The `CHECK` constraints make SQLite itself reject a budget or amount of zero or less, even if the validation in `logic/` is ever bypassed. Databases created before the constraints existed are rebuilt automatically on startup, keeping all rows.
 
 ## Database operations and where the app uses them
 
@@ -271,12 +271,12 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 | 21 | Open with nothing selected | Click OPEN/EDIT/DELETE with no selection | "Please select a tracker from the list first." | Must select in tracker first |
 | 22 | Missing database | Delete `iponomiks.db`, then start the app | The database and tables are recreated automatically | Created automatically |
 | 23 | Window resize | Resize or change the window | Backgrounds and widgets rescale without errors | No errors when rescaling |
+| 24 | Amount that rounds to zero | `0.001` as an expense amount or budget | "Amount must be greater than zero." (or "Budget ...") | Rejected |
 
 ---
 
 # Known Issues / Limitations
 
-- **Records file can go out of sync.** `database/records.json` is updated when a tracker is saved from the dashboard, but **deleting** a tracker or **editing** its details from the Load screen only changes SQLite. A deleted tracker can therefore stay in `records.json`, and an edited name, month, or budget is not reflected there until the tracker is saved again from the dashboard. SQLite is the source of truth.
 - Money values are stored as floating-point numbers (rounded to 2 decimals). Using `Decimal` or integer centavos would avoid rounding errors.
 - The month is free text, not a validated date, so sorting and filtering by month are not reliable.
 - There is no search or filter for saved trackers.
@@ -285,9 +285,11 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 - The currency is fixed to PHP.
 - It is a single-user, offline app with no login, backup, or export (CSV/PDF).
 - No automated unit tests yet; testing was done manually.
+- A database that already contains a budget or amount of zero or less cannot get the new `CHECK` constraints. The app prints a warning and keeps running without them until those rows are fixed or deleted.
+- `.gitignore` excludes `*.db` and `*.json`, so `database/iponomiks.db` and `database/records.json` are not version-controlled; the database is recreated on first run.
 - `database/__init__.py` uses a wildcard import (`from .database import *`).
 
-**Possible future work:** CSV/PDF export, per-category budgets, recurring expenses, a date picker for the month, a search box on the load screen, removing the JSON records file or keeping it in sync, and unit tests for the `logic/` modules.
+**Possible future work:** CSV/PDF export, per-category budgets, recurring expenses, a date picker for the month, a search box on the load screen, and unit tests for the `logic/` modules.
 
 ---
 
@@ -295,3 +297,4 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 
 - **Name:** *Red Liegh B. Gonzales*
 - **Section:** *CS26L(3581)*
+ 

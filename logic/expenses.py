@@ -28,8 +28,7 @@ class ExpenseItem:
 
 
 class ExpenseLog:
-    """The list of expenses in one tracker."""
-
+    
     def __init__(self, items=None):
         self._items = [
             ExpenseItem(category, description or "", float(amount))
@@ -37,7 +36,6 @@ class ExpenseLog:
         ]
 
     def add(self, category, description, amount_text):
-        """Validate the raw input and add it. Raises ValidationError."""
         item = ExpenseItem(
             validate_category(category, CATEGORIES),
             validate_description(description),
@@ -58,7 +56,6 @@ class ExpenseLog:
         return round(sum(item.amount for item in self._items), 2)
 
     def as_tuples(self):
-        """(category, description, amount) rows, ready for the database."""
         return [(i.category, i.description, i.amount) for i in self._items]
 
     @property

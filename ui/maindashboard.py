@@ -203,7 +203,11 @@ class GlassButton:
 
 
 class Palette:
+<<<<<<< HEAD
     # Same colors as ui.dashboard.Theme (copied here so the two modules do not import each other).
+=======
+   
+>>>>>>> 03692ccf36f94e2af64ba853fd7f1ef3df9989c8
 
     PANEL_OUTER, PANEL_EDGE = "#0b0d10", "#5d6673"
     FIELD_BG = "#15181d"
@@ -291,8 +295,12 @@ class MainDashboard:
         self.parent.bind("<Control-l>", lambda event: self.on_load())
         self._animate_glow()
 
+<<<<<<< HEAD
     # ------------------------------------------------------------------ data
 
+=======
+    
+>>>>>>> 03692ccf36f94e2af64ba853fd7f1ef3df9989c8
     def _load_data(self):
         try:
             rows = list(database.get_tracker_overview())
@@ -342,7 +350,10 @@ class MainDashboard:
         self._load_data()
         self._draw_content()
 
+<<<<<<< HEAD
     # ------------------------------------------------------------- resizing
+=======
+>>>>>>> 03692ccf36f94e2af64ba853fd7f1ef3df9989c8
 
     def _on_resize(self, event=None):
         if event is not None and (event.widget is not self.parent
@@ -387,7 +398,10 @@ class MainDashboard:
         for button in self.buttons:
             button.render(composite, width, height)
 
+<<<<<<< HEAD
     # ----------------------------------------------------------- glow title
+=======
+>>>>>>> 03692ccf36f94e2af64ba853fd7f1ef3df9989c8
 
     def _fit_font(self, measure, text, size, max_width):
         while True:
@@ -459,8 +473,11 @@ class MainDashboard:
             self._show_glow(self._current_level())
         self.parent.after(self.FRAME_DELAY_MS, self._animate_glow)
 
+<<<<<<< HEAD
     # ------------------------------------------------------- canvas drawing
 
+=======
+>>>>>>> 03692ccf36f94e2af64ba853fd7f1ef3df9989c8
     @staticmethod
     def _fit(text, font, max_width):
         if font.measure(text) <= max_width:
@@ -660,8 +677,11 @@ class MainDashboard:
         self._text((left + right) // 2, footer_y,
                    self._fit(note, small, x1 - x0), Palette.MUTED, small, anchor="n")
 
+<<<<<<< HEAD
     # ---------------------------------------------------------- interaction
 
+=======
+>>>>>>> 03692ccf36f94e2af64ba853fd7f1ef3df9989c8
     def _hit(self, x, y):
         for left, top, right, bottom, tracker_id in self._hits:
             if left <= x <= right and top <= y <= bottom:
@@ -674,4 +694,8 @@ class MainDashboard:
     def _on_click(self, event):
         tracker_id = self._hit(event.x, event.y)
         if tracker_id is not None:
+<<<<<<< HEAD
             self.on_open_tracker(tracker_id)
+=======
+            self.on_open_tracker(tracker_id)
+>>>>>>> 03692ccf36f94e2af64ba853fd7f1ef3df9989c8

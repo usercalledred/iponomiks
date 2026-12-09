@@ -26,12 +26,16 @@ def parse_money(text, field="amount"):
 
     if math.isnan(value) or math.isinf(value):
         raise ValidationError(f"{label} must be a real number.", field)
-    if value <= 0:
+
+    # Round first, then check: 0.001 rounds to 0.00 and must be rejected.
+    value = round(value, 2)
+
+    if not value > 0:
         raise ValidationError(f"{label} must be greater than zero.", field)
     if value > MAX_AMOUNT:
         raise ValidationError(f"{label} is too large (max {MAX_AMOUNT:,}).", field)
 
-    return round(value, 2)
+    return value
 
 
 def validate_category(category, allowed):
