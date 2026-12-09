@@ -50,7 +50,7 @@ IPONOMIKS is a desktop application that helps students plan a monthly budget and
 - **Database:** SQLite (`sqlite3` module, included with Python)
 - **Other libraries and tools:**
   - [Pillow](https://pypi.org/project/pillow/) for image handling (backgrounds, blur, glass effects, glowing text)
-  - `json`, `dataclasses`, `pathlib`, `contextlib`, `tempfile`, and `os` from the Python standard library
+  - `dataclasses`, `pathlib`, `contextlib`, and `os` from the Python standard library
   - Git and GitHub for version control
 
 ---
@@ -59,35 +59,37 @@ IPONOMIKS is a desktop application that helps students plan a monthly budget and
 
 ```
 iponomiks/
-├── main.py                 # Entry point; App class connects all screens
-├── records.py              # Reads and writes database/records.json
-├── backgrounds/            # Image assets for the screens
+├── main.py
+├── backgrounds/
 │   ├── mainmenubg.jpg
 │   ├── trackerbg.jpg
 │   └── loadbg.png
 ├── database/
-│   ├── __init__.py         # Exposes the database functions
-│   ├── database.py         # All SQLite code (tables and queries)
-│   ├── iponomiks.db        # SQLite database file
-│   └── records.json        # JSON summary records of saved trackers
+│   ├── __init__.py
+│   ├── database.py
+│   └── iponomiks.db
+├── services/
+│   ├── __init__.py
+│   └── tracker_service.py
 ├── logic/
-│   ├── budget.py           # Budget rules, status, and money formatting
-│   ├── expenses.py         # Expense categories, ExpenseItem, ExpenseLog
-│   ├── summary.py          # Builds the spending summary
-│   └── validation.py       # Input validation and ValidationError
+│   ├── budget.py
+│   ├── expenses.py
+│   ├── summary.py
+│   └── validation.py
 └── ui/
-    ├── mainmenu.py         # Main menu, glass buttons, glowing title, background
-    ├── start.py            # Create Tracker window
-    ├── dashboard.py        # Dashboard: expense form, list, summary, progress bar
-    ├── load.py             # Saved trackers list, edit dialog, delete
-    └── widgets.py          # Reusable widgets (GlassPanel, FontLoader)
+    ├── mainmenu.py
+    ├── start.py
+    ├── dashboard.py
+    ├── load.py
+    └── widgets.py
 ```
 
 **Purpose of each folder:**
 
-- `ui/` holds everything the user sees and interacts with. It contains no business rules.
+- `ui/` holds everything the user sees and interacts with. It contains no business rules and no SQL; it talks only to `services/`.
+- `services/` sits between the UI and the database. It does the aggregation (totals, over-budget count, category totals) and passes database errors up to the UI.
 - `logic/` holds the rules of the system (validation, budget status, summary). It contains no GUI code.
-- `database/` holds all SQL and the stored data. No other file writes SQL.
+- `database/` holds all SQL and the stored data. No other file writes SQL, and only `services/` imports it.
 - `backgrounds/` holds the images used by the screens.
 - `main.py` starts the app and decides which window opens next.
 
@@ -169,7 +171,7 @@ The database file and tables are created automatically on the first run.
   - `TrackerList` keeps `_trackers`, `_order`, `_selected_id`, and `_offset` internal, and exposes a read-only `selected` property plus `select()`, `move_selection()`, and `set_trackers()`.
   - `Budget` keeps the budget total and the rules (remaining, percent used, status, message) together in one object.
   - `ExpenseItem` is a frozen dataclass, so its values cannot be changed after creation.
-  - `database.py` hides its helpers (`_session()`, `_insert_expenses()`) behind public functions.
+  - `database.py` hides its helpers (`_read()`, `_write()`, `_insert_expenses()`) behind public functions.
 - **Inheritance:**
   - `TrackerWindow`, `TrackerDashboard`, `LoadTrackerWindow`, and `EditTrackerDialog` inherit from `tk.Toplevel`.
   - `MinecraftButton` inherits from `tk.Button`, and `TrackerList` inherits from `tk.Canvas`.
@@ -216,17 +218,25 @@ SQLite database file: `database/iponomiks.db`.
 | Operation | Function | Used by | Description |
 |---|---|---|---|
 | Create | `save_tracker()` | Dashboard **SAVE** (new tracker) | Inserts a tracker and all its expenses in one transaction |
-| Read | `get_tracker_overview()` | Load screen | Lists trackers with total spent and expense count (LEFT JOIN + GROUP BY) |
-| Read | `get_tracker()` | `main.py` when opening a saved tracker | Fetches one tracker by id |
-| Read | `get_tracker_expenses()` | `main.py` when opening a saved tracker | Fetches the expenses of one tracker |
-| Read | `get_all_trackers()` | *(available helper)* | Fetches all trackers |
+| Read | `get_tracker_overview()` | Load screen and main menu overview | Lists trackers with total spent and expense count (LEFT JOIN + GROUP BY) |
+| Read | `get_tracker()` | Service `load_tracker()` when opening a saved tracker | Fetches one tracker by id |
+| Read | `get_tracker_expenses()` | Service `load_tracker()` when opening a saved tracker | Fetches the expenses of one tracker |
+| Read | `get_category_totals()` | Main menu overview (via the service) | Total spent per category across all trackers (`GROUP BY`) |
 | Update | `update_tracker()` | Dashboard **SAVE** (existing tracker) | Updates tracker details and replaces its expenses |
 | Update | `update_tracker_details()` | Load screen **EDIT TRACKER** | Updates only the name, month, and budget |
 | Delete | `delete_tracker()` | Load screen **DELETE** | Deletes a tracker; its expenses are deleted by cascade |
 
-All queries use parameterized placeholders (`?`) to prevent SQL injection. The `_session()` context manager commits on success, rolls back on error, and always closes the connection.
+All queries use parameterized placeholders (`?`) to prevent SQL injection.
 
-**Records file:** every time a tracker is saved, `records.py` also writes a JSON summary of it (total spent, remaining, over-budget flag, save time, and its expenses) to `database/records.json`, using an atomic write (temporary file, then `os.replace`). SQLite is the main storage, and the app loads trackers from SQLite.
+**Single source of truth:** SQLite is the only data store. The old `records.json` duplicate was removed, so the data can no longer drift out of sync.
+
+**Transactions:** every write goes through `_write()`, which commits only if the whole operation succeeds and rolls everything back otherwise (for example, saving a tracker and its expenses is one atomic step). Reads go through `_read()`, which never commits. The app reuses one shared connection.
+
+**Error handling:** every `sqlite3.Error` is wrapped in a `DatabaseError`. The service passes it up and the UI shows it, so a broken database is reported as an error and never looks like an empty list.
+
+**Layers:** `ui/` calls `services/tracker_service.py`, which calls `database/database.py`.
+
+**Why SQLite:** it is a full relational DBMS (SQL, primary and foreign keys, `CHECK` constraints, indexes, ACID transactions), needs no server, and suits a single-user offline app. Because all SQL is in one module, moving to MySQL or SQL Server would only change `database/database.py`.
 
 ---
 
@@ -286,8 +296,8 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 - It is a single-user, offline app with no login, backup, or export (CSV/PDF).
 - No automated unit tests yet; testing was done manually.
 - A database that already contains a budget or amount of zero or less cannot get the new `CHECK` constraints. The app prints a warning and keeps running without them until those rows are fixed or deleted.
-- `.gitignore` excludes `*.db` and `*.json`, so `database/iponomiks.db` and `database/records.json` are not version-controlled; the database is recreated on first run.
-- `database/__init__.py` uses a wildcard import (`from .database import *`).
+- `.gitignore` excludes `*.db`, so `database/iponomiks.db` is not version-controlled; the database is recreated on first run.
+- The database is SQLite, not a client-server DBMS such as MySQL or SQL Server.
 
 **Possible future work:** CSV/PDF export, per-category budgets, recurring expenses, a date picker for the month, a search box on the load screen, and unit tests for the `logic/` modules.
 
@@ -297,4 +307,3 @@ All queries use parameterized placeholders (`?`) to prevent SQL injection. The `
 
 - **Name:** *Red Liegh B. Gonzales*
 - **Section:** *CS26L(3581)*
- 

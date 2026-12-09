@@ -4,8 +4,8 @@ from tkinter import messagebox, ttk
 
 from PIL import ImageTk
 
-import database
-from database import records
+from services import tracker_service as service
+from services.tracker_service import DatabaseError
 from logic.budget import Budget, BudgetStatus, format_money
 from logic.expenses import CATEGORIES, ExpenseLog
 from logic.summary import build_summary
@@ -498,25 +498,14 @@ class TrackerDashboard(tk.Toplevel):
             self._remove()
 
     def save(self):
-        items, total = self.log.as_tuples(), self.budget.total
         try:
-            if self.tracker_id is None:
-                self.tracker_id = database.save_tracker(
-                    self.tracker_name, self.month, total, items)
-            else:
-                database.update_tracker(
-                    self.tracker_id, self.tracker_name, self.month, total, items)
-        except Exception as error:
+            self.tracker_id = service.save_tracker(
+                self.tracker_id, self.tracker_name, self.month,
+                self.budget.total, self.log)
+        except DatabaseError as error:
             messagebox.showerror("Save failed",
                                  f"The tracker could not be saved:\n{error}", parent=self)
             return False
-
-        try:
-            records.save_record(self.tracker_id, self.tracker_name, self.month, total, items)
-        except Exception as error:
-            messagebox.showwarning(
-                "Records not updated",
-                f"Saved to the database, but the records file failed:\n{error}", parent=self)
 
         self.saved = True
         self._update_saved_label()

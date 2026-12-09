@@ -5,9 +5,10 @@ from tkinter import font as tkfont
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageTk
 
-import database
 from logic.budget import Budget, BudgetStatus, format_money
-from logic.expenses import CATEGORIES, ExpenseLog
+from logic.expenses import CATEGORIES
+from services import tracker_service as service
+from services.tracker_service import DatabaseError
 from ui.widgets import FontLoader
 
 OUTLINE_COLOR = (5, 45, 75, 245)
@@ -294,47 +295,39 @@ class MainDashboard:
     # ------------------------------------------------------------------ data
 
     def _load_data(self):
+        self.error = None
         try:
-            rows = list(database.get_tracker_overview())
-        except Exception:
-            rows = []
-        rows.sort(key=lambda row: row[0], reverse=True)
+            overview = service.get_overview()
+        except DatabaseError as error:
+            # A broken database must not look like "no trackers yet".
+            print(f"IPONOMIKS database error: {error}")
+            self.error = str(error)
+            self.data = {
+                "trackers": [], "budget": 0, "spent": 0, "entries": 0,
+                "over_count": 0, "categories": [],
+                "color": Palette.STATUS_COLORS[BudgetStatus.OVER],
+                "fraction": 0, "percent": 0,
+                "message": "DATABASE ERROR. TRACKERS COULD NOT BE LOADED.",
+            }
+            return
 
-        total_budget = sum(row[3] for row in rows)
-        total_spent = sum(row[5] for row in rows)
-        entries = sum(row[6] for row in rows)
-        over_count = sum(1 for row in rows
-                         if Budget(row[3]).status(row[5]) == BudgetStatus.OVER)
-
-        categories = {}
-        for row in rows:
-            try:
-                items = ExpenseLog(database.get_tracker_expenses(row[0])).items
-            except Exception:
-                continue
-            for item in items:
-                categories[item.category] = categories.get(item.category, 0) + item.amount
-
-        if total_budget > 0:
-            plan = Budget(total_budget)
-            status_color = Palette.STATUS_COLORS[plan.status(total_spent)]
-            fraction = plan.bar_fraction(total_spent)
-            message = plan.message(total_spent)
-            percent = total_spent / total_budget * 100
+        if overview.status is not None:
+            color = Palette.STATUS_COLORS[overview.status]
+            message = overview.message
         else:
-            status_color, fraction, percent = Palette.MUTED, 0, 0
+            color = Palette.MUTED
             message = "NO TRACKERS YET. CREATE ONE TO BEGIN."
 
         self.data = {
-            "trackers": rows,
-            "budget": total_budget,
-            "spent": total_spent,
-            "entries": entries,
-            "over_count": over_count,
-            "categories": sorted(categories.items(), key=lambda pair: pair[1], reverse=True),
-            "color": status_color,
-            "fraction": fraction,
-            "percent": percent,
+            "trackers": overview.trackers,
+            "budget": overview.budget,
+            "spent": overview.spent,
+            "entries": overview.entries,
+            "over_count": overview.over_count,
+            "categories": overview.categories,
+            "color": color,
+            "fraction": overview.fraction,
+            "percent": overview.percent,
             "message": message,
         }
 

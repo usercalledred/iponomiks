@@ -7,24 +7,55 @@ BASE_DIR = Path(__file__).resolve().parent
 DATABASE_FILE = BASE_DIR / "iponomiks.db"
 
 
+class DatabaseError(Exception):
+    """Raised for any SQLite failure, so callers never depend on sqlite3."""
+
+
+_connection = None
+
+
 def get_connection():
-   
-    connection = sqlite3.connect(DATABASE_FILE)
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+    """One shared connection for the whole (single-threaded) Tk app."""
+    global _connection
+    if _connection is None:
+        _connection = sqlite3.connect(DATABASE_FILE)
+        _connection.execute("PRAGMA foreign_keys = ON")
+    return _connection
+
+
+def close_connection():
+    global _connection
+    if _connection is not None:
+        _connection.close()
+        _connection = None
 
 
 @contextmanager
-def _session():
-    connection = get_connection()
+def _read():
+    """Read-only access: never commits and never starts a write transaction."""
     try:
-        yield connection.cursor()
-        connection.commit()
-    except Exception:
-        connection.rollback()
-        raise
-    finally:
-        connection.close()
+        cursor = get_connection().cursor()
+        try:
+            yield cursor
+        finally:
+            cursor.close()
+    except sqlite3.Error as error:
+        raise DatabaseError(str(error)) from error
+
+
+@contextmanager
+def _write():
+    """Write access: one atomic transaction, committed or rolled back as a whole."""
+    try:
+        connection = get_connection()
+        with connection:  # commit on success, rollback on any exception
+            cursor = connection.cursor()
+            try:
+                yield cursor
+            finally:
+                cursor.close()
+    except sqlite3.Error as error:
+        raise DatabaseError(str(error)) from error
 
 
 _TRACKERS_SQL = """
@@ -58,13 +89,15 @@ _INDEX_SQL = """
 
 
 def init_db():
-
-    with _session() as cursor:
+    with _write() as cursor:
         cursor.execute(_TRACKERS_SQL)
         cursor.execute(_EXPENSES_SQL)
         cursor.execute(_INDEX_SQL)
 
-    _add_check_constraints()
+    try:
+        _add_check_constraints()
+    except sqlite3.Error as error:
+        raise DatabaseError(str(error)) from error
 
 
 def _has_checks(connection):
@@ -136,9 +169,7 @@ def _insert_expenses(cursor, tracker_id, expenses):
 
 
 def save_tracker(name, month, budget, expenses):
-   
-
-    with _session() as cursor:
+    with _write() as cursor:
         cursor.execute("""
             INSERT INTO trackers (name, month, budget)
             VALUES (?, ?, ?)
@@ -150,20 +181,8 @@ def save_tracker(name, month, budget, expenses):
     return tracker_id
 
 
-def get_all_trackers():
-    
-
-    with _session() as cursor:
-        cursor.execute("""
-            SELECT id, name, month, budget, created_at
-            FROM trackers
-            ORDER BY id DESC
-        """)
-        return cursor.fetchall()
-
-
 def get_tracker_overview():
-    with _session() as cursor:
+    with _read() as cursor:
         cursor.execute("""
             SELECT t.id, t.name, t.month, t.budget,
                    datetime(t.created_at, 'localtime'),
@@ -177,10 +196,20 @@ def get_tracker_overview():
         return cursor.fetchall()
 
 
-def get_tracker(tracker_id):
-    
+def get_category_totals():
+    """Total spent per category across every tracker, biggest first."""
+    with _read() as cursor:
+        cursor.execute("""
+            SELECT category, ROUND(SUM(amount), 2) AS total
+            FROM expenses
+            GROUP BY category
+            ORDER BY total DESC, category ASC
+        """)
+        return cursor.fetchall()
 
-    with _session() as cursor:
+
+def get_tracker(tracker_id):
+    with _read() as cursor:
         cursor.execute("""
             SELECT id, name, month, budget, created_at
             FROM trackers
@@ -190,8 +219,7 @@ def get_tracker(tracker_id):
 
 
 def get_tracker_expenses(tracker_id):
-    
-    with _session() as cursor:
+    with _read() as cursor:
         cursor.execute("""
             SELECT category, description, amount
             FROM expenses
@@ -202,8 +230,7 @@ def get_tracker_expenses(tracker_id):
 
 
 def update_tracker(tracker_id, name, month, budget, expenses):
-
-    with _session() as cursor:
+    with _write() as cursor:
         cursor.execute("""
             UPDATE trackers
             SET name = ?, month = ?, budget = ?
@@ -215,8 +242,7 @@ def update_tracker(tracker_id, name, month, budget, expenses):
 
 
 def update_tracker_details(tracker_id, name, month, budget):
-   
-    with _session() as cursor:
+    with _write() as cursor:
         cursor.execute("""
             UPDATE trackers
             SET name = ?, month = ?, budget = ?
@@ -225,6 +251,5 @@ def update_tracker_details(tracker_id, name, month, budget):
 
 
 def delete_tracker(tracker_id):
-
-    with _session() as cursor:
+    with _write() as cursor:
         cursor.execute("DELETE FROM trackers WHERE id = ?", (tracker_id,))
