@@ -200,7 +200,7 @@ The database file and tables are created automatically on the first run. A datab
 
 ## Entity Relationship Diagram (ERD)
 
-![ERD](docs/iponomiks_erd.png)
+![ERD](screenshots/iponomiks_erd.png)
 
 The design has three entities: **categories**, **trackers**, and **expenses**. The relationships are:
 
