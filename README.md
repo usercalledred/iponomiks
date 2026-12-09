@@ -17,7 +17,7 @@ IPONOMIKS is a desktop application that helps students plan a monthly budget and
 - To let students set a monthly budget and record dated expenses by category.
 - To show the remaining budget and a clear status (safe, warning, or over budget) with a color-coded progress bar.
 - To summarize spending by category so students can see where their money goes.
-- To store the data in a normalized (3NF) relational database designed from an ERD.
+
 
 ---
 
