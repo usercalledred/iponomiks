@@ -328,7 +328,7 @@ ORDER BY expense_date;
 
 | Screenshot | Description |
 |---|---|
-| ![Main Menu](screenshots/menu_dashboard.png) | **Main Menu:** Start Tracking, Load Trackers, and Exit buttons with the glowing title. |
+| ![Main Menu](screenshots/menu_dashboard.png) | **Main Dashboard:** Start Tracking, Load Trackers, and Exit buttons with the glowing title. |
 | ![Create Tracker](screenshots/create_tracker.png) | **Create Tracker:** form for the tracker name, month, and budget. |
 | ![Dashboard](screenshots/dashboard.png) | **Dashboard:** expense form, expense list, summary panel, and progress bar. |
 | ![Over Budget](screenshots/over_budget.png) | **Over budget state:** red progress bar and the over-budget message. |
