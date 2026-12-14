@@ -3,6 +3,7 @@ from datetime import date
 
 MAX_DESCRIPTION_LENGTH = 40
 MAX_AMOUNT = 10_000_000
+MIN_YEAR, MAX_YEAR = 2000, 2100
 
 
 class ValidationError(ValueError):
@@ -37,6 +38,16 @@ def parse_money(text, field="amount"):
         raise ValidationError(f"{label} is too large (max {MAX_AMOUNT:,}).", field)
 
     return value
+
+
+def parse_year(text):
+    cleaned = str(text).strip()
+    if not cleaned:
+        raise ValidationError("Please enter the year.", "year")
+    if not cleaned.isdecimal() or not MIN_YEAR <= int(cleaned) <= MAX_YEAR:
+        raise ValidationError(
+            f"Year must be a number from {MIN_YEAR} to {MAX_YEAR}.", "year")
+    return int(cleaned)
 
 
 def validate_category(category, allowed):

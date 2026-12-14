@@ -1,10 +1,11 @@
+import re
 from dataclasses import dataclass, field
 from datetime import date
 
 import database
 from database import DatabaseError  
 from logic.budget import Budget, BudgetStatus
-from logic.validation import ValidationError
+from logic.validation import ValidationError, parse_year
 
 __all__ = [
     "DatabaseError", "DashboardOverview", "init", "list_trackers",
@@ -69,12 +70,26 @@ def load_tracker(tracker_id):
     return tracker, database.get_tracker_expenses(tracker_id)
 
 
-def month_start(month):
-    """First day of the month typed by the user, e.g. 'Dec 2026' -> 2026-12-01."""
+def month_start(month, year=None, prefilled_year=None):
+    """First day of the chosen month, e.g. ('December', '2027') -> 2027-12-01.
+
+    `year` is the text of the year box. A year typed inside `month`
+    ('Dec 2027') is used only if the year box was left as `prefilled_year`;
+    otherwise the two must match.
+    """
+    year_value = None if year is None else parse_year(year)
     try:
-        return date.fromisoformat(database.month_to_start(month))
+        start = date.fromisoformat(database.month_to_start(month, year_value))
     except DatabaseError as error:
         raise ValidationError(str(error), "month") from None
+
+    typed_year = re.search(r"\d{4}", month)
+    if (year_value is not None and typed_year and start.year != year_value
+            and year_value != prefilled_year):
+        raise ValidationError(
+            f"The month says {start.year} but the year box says {year_value}. "
+            "Please make them match.", "year")
+    return start
 
 
 def _new_row(item):

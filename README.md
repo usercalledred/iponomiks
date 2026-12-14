@@ -26,7 +26,7 @@ IPONOMIKS is a desktop application that helps students plan a monthly budget and
 | Feature | Description |
 |---|---|
 | Main menu | Entry screen with **Start Tracking**, **Load Trackers**, and **Exit**, with an animated glowing title. |
-| Create tracker | Enter a tracker name, month, and budget. Missing or invalid values are rejected with a message. The month must be recognizable (for example `December 2026`, `Dec 2026`, `2026-12`, or just `December` for the current year) and is stored in a standard form. |
+| Create tracker | Enter a tracker name, month, year, and budget. The year starts as the current year and can be changed (2000 to 2100). Missing or invalid values are rejected with a message. The month must be recognizable (for example `December 2026`, `Dec 2026`, `2026-12`, or just `December` with the year box) and is stored in a standard form. |
 | Add expense | Choose a category, type an optional description, an amount, and a date. The list, totals, and status update immediately. |
 | Edit expense | Double-click an expense (or select it and press Enter or **EDIT SELECTED**). The form switches to edit mode with an **UPDATE EXPENSE** button; **CANCEL EDIT** or Esc backs out. |
 | Delete expenses | Remove the selected expense(s) (multi-select supported), or **Clear All** after a confirmation. |
@@ -138,7 +138,7 @@ The database file and tables are created automatically on the first run. A datab
 
 1. Launch the app with `python main.py`. It opens in fullscreen mode.
 2. Click **START TRACKING**.
-3. Enter the **tracker name**, **month** (for example `December 2026`), and **budget**, then click **PROCEED** (or press Enter).
+3. Enter the **tracker name**, **month** (for example `December`), **year** (already set to the current year), and **budget**, then click **PROCEED** (or press Enter).
 4. On the dashboard, choose a **category**, type a **description** (optional), type the **amount**, check the **date**, and click **ADD EXPENSE** (or press Enter).
 5. Watch the progress bar, the expense list, and the summary update. The status turns orange at 75% of the budget and red when over budget.
 6. To change an expense, double-click it (or select it and click **EDIT SELECTED**), change the fields, and click **UPDATE EXPENSE**. Press Esc or **CANCEL EDIT** to back out.
@@ -405,4 +405,5 @@ ORDER BY expense_date;
 
 - **Name:** *Red Liegh B. Gonzales*
 - **Section:** *CS26L(3581)*
+ 
  

@@ -143,10 +143,11 @@ _MONTH_FORMATS = ("%B %Y", "%b %Y", "%Y-%m", "%m/%Y", "%B, %Y", "%b, %Y")
 _MONTH_ONLY_FORMATS = ("%B", "%b")
 
 
-def month_to_start(text):
+def month_to_start(text, year=None):
     """'December 2026', 'Dec 2026', '2026-12' ... -> '2026-12-01'.
 
-    A bare month name ('December') means that month of the current year.
+    A bare month name ('December') means that month of `year`, or of the
+    current year when no year is given.
     """
     cleaned = " ".join(str(text).split())
     for fmt in _MONTH_FORMATS:
@@ -158,11 +159,11 @@ def month_to_start(text):
     for fmt in _MONTH_ONLY_FORMATS:
         try:
             parsed = datetime.strptime(cleaned, fmt)
-            return f"{date.today().year:04d}-{parsed.month:02d}-01"
+            return f"{year or date.today().year:04d}-{parsed.month:02d}-01"
         except ValueError:
             pass
     raise DatabaseError(
-        f"Month '{text}' is not recognised. Use a form like 'December 2026'."
+        f"Month '{text}' is not recognised. Use a form like 'December {date.today().year}'."
     )
 
 

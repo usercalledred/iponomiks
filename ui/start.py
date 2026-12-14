@@ -1,4 +1,5 @@
 import tkinter as tk
+from datetime import date
 from tkinter import font as tkfont
 from tkinter import messagebox
 
@@ -26,6 +27,11 @@ class TrackerWindow(tk.Toplevel):
 
     ENTRY_OFFSET = 0.075
     ENTRY_HEIGHT = 0.085
+
+    # (left, width) inside the panel. MONTH and YEAR share one row.
+    FULL_ROW = (0.08, 0.84)
+    MONTH_COLUMN = (0.08, 0.56)
+    YEAR_COLUMN = (0.68, 0.24)
 
     PROCEED_RELY_IN_PANEL = 0.88
     PROCEED_RELHEIGHT = 0.09
@@ -59,6 +65,9 @@ class TrackerWindow(tk.Toplevel):
         ]
         for _, label, rely in self.FIELDS:
             panel_items.append({"text": label, "rely": rely, "size": 0.045, "align": "left"})
+        month_rely = dict((key, rely) for key, _, rely in self.FIELDS)["month"]
+        panel_items.append({"text": "YEAR", "rely": month_rely, "size": 0.045,
+                            "align": "left", "x": self.YEAR_COLUMN[0]})
 
         self.panel = GlassPanel(
             self, self.text_renderer,
@@ -81,14 +90,20 @@ class TrackerWindow(tk.Toplevel):
 
         self.entries = {}
         for key, _, label_rely in self.FIELDS:
-            self.entries[key] = self._create_entry(label_rely)
+            column = self.MONTH_COLUMN if key == "month" else self.FULL_ROW
+            self.entries[key] = self._create_entry(label_rely, column)
+            if key == "month":
+                self.entries["year"] = self._create_entry(label_rely, self.YEAR_COLUMN)
+
+        self.current_year = date.today().year
+        self.entries["year"].insert(0, str(self.current_year))
 
         self.entries["name"].focus_set()
 
         self.bind("<Configure>", self._on_resize)
         self.protocol("WM_DELETE_WINDOW", self._handle_close)
 
-    def _create_entry(self, label_rely):
+    def _create_entry(self, label_rely, column):
         entry = tk.Entry(
             self,
             font=self.entry_font,
@@ -102,9 +117,9 @@ class TrackerWindow(tk.Toplevel):
             highlightcolor="#46d2ff"
         )
         entry.place(
-            relx=self.PANEL_LEFT + self.PANEL_WIDTH * 0.08,
+            relx=self.PANEL_LEFT + self.PANEL_WIDTH * column[0],
             rely=self.PANEL_TOP + self.PANEL_HEIGHT * (label_rely + self.ENTRY_OFFSET),
-            relwidth=self.PANEL_WIDTH * 0.84,
+            relwidth=self.PANEL_WIDTH * column[1],
             relheight=self.PANEL_HEIGHT * self.ENTRY_HEIGHT
         )
         entry.bind("<Return>", lambda event: self._handle_proceed())
@@ -145,9 +160,10 @@ class TrackerWindow(tk.Toplevel):
     def _handle_proceed(self):
         name = self.entries["name"].get().strip()
         month = self.entries["month"].get().strip()
+        year = self.entries["year"].get().strip()
         budget_text = self.entries["budget"].get().strip()
 
-        if not name or not month or not budget_text:
+        if not name or not month or not year or not budget_text:
             messagebox.showerror("Missing information", "Please fill in all fields.", parent=self)
             return
 
@@ -158,9 +174,10 @@ class TrackerWindow(tk.Toplevel):
             return
 
         try:
-            month = f"{service.month_start(month):%B %Y}"
+            start = service.month_start(month, year, self.current_year)
+            month = f"{start:%B %Y}"
         except ValidationError as error:
-            messagebox.showerror("Invalid month", str(error), parent=self)
+            messagebox.showerror(f"Invalid {error.field}", str(error), parent=self)
             return
 
         self.on_proceed(name, month, budget)

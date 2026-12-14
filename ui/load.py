@@ -244,6 +244,8 @@ class EditTrackerDialog(tk.Toplevel):
         super().__init__(parent, bg=self.BG)
         self.tracker_id, name, month, budget, _created, self.spent, _count = tracker
         self.on_saved = on_saved
+        month_name, year_text = month.rsplit(" ", 1)
+        self.original_year = int(year_text)
 
         self.title("Edit Tracker")
         self.resizable(False, False)
@@ -262,7 +264,8 @@ class EditTrackerDialog(tk.Toplevel):
         self.entries = {}
         fields = (
             ("name", "TRACKER NAME", name),
-            ("month", "MONTH", month),
+            ("month", "MONTH", month_name),
+            ("year", "YEAR", year_text),
             ("budget", "BUDGET", f"{budget:.2f}"),
         )
         for key, label, value in fields:
@@ -309,14 +312,17 @@ class EditTrackerDialog(tk.Toplevel):
         name = self.entries["name"].get().strip()
         month = self.entries["month"].get().strip()
 
-        if not name or not month:
+        year = self.entries["year"].get().strip()
+
+        if not name or not month or not year:
             messagebox.showerror("Missing information",
-                                 "Please fill in the name and month.", parent=self)
+                                 "Please fill in the name, month, and year.", parent=self)
             return
 
         try:
             budget = parse_money(self.entries["budget"].get(), "budget")
-            month = f"{service.month_start(month):%B %Y}"
+            start = service.month_start(month, year, self.original_year)
+            month = f"{start:%B %Y}"
         except ValidationError as error:
             messagebox.showerror(f"Invalid {error.field}", str(error), parent=self)
             return

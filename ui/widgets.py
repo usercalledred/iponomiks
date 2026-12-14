@@ -105,7 +105,7 @@ class GlassPanel:
         if item["align"] == "center":
             x = (glass.width - text_width) // 2 - box[0]
         else:
-            x = int(glass.width * 0.08) - box[0]
+            x = int(glass.width * item.get("x", 0.08)) - box[0]
 
         y = int(glass.height * item["rely"]) - box[1]
 
